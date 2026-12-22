@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import { launch } from './browser.mjs';
+
+const base = process.argv[2] ?? 'http://127.0.0.1:8567/';
+const browser = await launch();
+try {
+  const page = await browser.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('breathe.camera.v1','on');
+    localStorage.setItem('breathe.session-limit.v1', '{"minutes":0.1,"breaths":1}');
+    window.cameraCalls = 0;
+    navigator.mediaDevices.getUserMedia = () => { window.cameraCalls++; throw Error('Unexpected camera'); };
+    window.sounds = 0;
+    const original = AudioContext.prototype.createBufferSource;
+    AudioContext.prototype.createBufferSource = function() { window.sounds++; return original.call(this); };
+  });
+  await page.clock.install();
+  await page.goto(base + '?sequence=accelerating');
+  await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1500)));
+  const get = name => page.locator('#sequence' + name);
+  const history = () => page.evaluate(() => JSON.parse(localStorage.getItem('breathe.sessions.v1') || '[]'));
+  for (const [width, height] of [[320,568],[390,844],[844,390],[1366,768]]) {
+    await page.setViewportSize({width,height});
+    const rect = await get('Start').boundingBox();
+    assert.ok(rect.y + rect.height <= height, 'preview fits ' + width);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),true);
+  }
+  assert.match(await page.title(), /Accelerating breath/);
+  await get('Start').click();
+  await page.clock.fastForward(2200);
+  assert.equal(await get('Cue').textContent(), 'Inhale');
+  assert.ok(await page.evaluate(() => sounds > 0));
+  await get('Mute').click();
+  const sounds = await page.evaluate(() => window.sounds);
+  await page.clock.fastForward(37800);
+  assert.equal(await get('Cue').textContent(), 'Nasal pulses');
+  await page.clock.fastForward(16000);
+  assert.equal(await get('Cue').textContent(), 'Hold');
+  await page.clock.fastForward(12000);
+  assert.equal(await get('Cue').textContent(), 'Release');
+  await page.clock.fastForward(6900);
+  assert.equal(await get('Result').textContent(), 'Round complete');
+  assert.equal(await page.evaluate(() => window.sounds), sounds);
+  await page.clock.fastForward(3000);
+  assert.equal((await history()).length,1);
+  assert.equal((await history())[0].breaths,45);
+  await get('Done').click();
+  await page.clock.runFor(40);
+  assert.doesNotMatch(await page.title(), /Accelerating breath/);
+  await get('Btn').click();
+  await get('Hold').uncheck();
+  assert.match(await get('Length').textContent(),/^1:03/);
+  await get('Start').click();
+  await page.clock.fastForward(56000);
+  assert.equal(await get('Cue').textContent(),'Release');
+  await get('Stop').click();
+  assert.equal((await history())[0].complete,false);
+  await get('Done').click();
+  await page.clock.runFor(40);
+  await get('Btn').click();
+  await get('Hold').check();
+  await get('Start').click();
+  await page.clock.fastForward(56000);
+  await get('Skip').click();
+  assert.equal(await get('Cue').textContent(),'Release');
+  await page.clock.fastForward(7100);
+  assert.equal((await history())[0].durationS,63);
+  assert.equal(await page.evaluate(() => window.cameraCalls),0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS: responsive preview, no camera, sound, mute, single finish, optional hold, early release and history');
+} finally { await browser.close(); }

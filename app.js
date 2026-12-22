@@ -1,7 +1,7 @@
 import { FaceDetector, FilesetResolver } from './vendor/vision_bundle.mjs';
 import { rgbaToGray, blockFlows, RespirationSession } from './signal.js';
 
-const VERSION = '0.16.1';
+const VERSION = '0.17.0';
 let cameraEnabled = localStorage.getItem('breathe.camera.v1') === 'on';
 let heartOpen = false;
 let bluetoothCoherence=false,heartController=null;
@@ -11,6 +11,7 @@ let sessionTimer=null,limitTickAt=0,limitWasPaused=false,pacedBreaths=0;
 import { HeartSource } from './heart-source.js';
 const heartSource=new HeartSource();
 import { PulseSession } from './coherence.js';
+import { mountSequence } from './sequence-player.js';
 import { Coach, PATTERNS } from './coach.js';
 import { modeName, PATTERN_NAMES, PACES, nextPaceBoundary, guidePlotBounds } from './session-controls.js';
 let selectedPattern = Object.hasOwn(PATTERNS,localStorage.getItem('breathe.pattern')) ? localStorage.getItem('breathe.pattern') : '5-1-5-1';
@@ -535,7 +536,7 @@ function drawLane() {
 
   const path = $('coachSelect').value !== 'lane';   // straight stages and big words, or a smooth line
   const g = (t) => coach.level(t, path);
-  const color = path ? '#ff5a3c' : '#8ab4f8';
+  const color = path ? '#85e3cf' : '#93c9fc';
   const line = (from, to) => {
     octx.beginPath();
     for (let s = from; s <= to + 1e-6; s += 0.05) { const x = nowX + s * pps; s === from ? octx.moveTo(x, y(g(now + s))) : octx.lineTo(x, y(g(now + s))); }
@@ -543,7 +544,7 @@ function drawLane() {
   };
   octx.strokeStyle = color;
   octx.globalAlpha = 0.4; octx.lineWidth = path ? 5 : 3; line(-behind, 0);
-  octx.globalAlpha = 1; octx.lineWidth = path ? 9 : 4; line(0, ahead);
+  octx.globalAlpha = 1; octx.lineWidth = path ? 5 : 4; line(0, ahead);
 
   // Your own breath, when the camera has you: a thin trace and a ring at "now".
   const seesYou = tracking && performance.now() - coachSeenAt < 700;
@@ -590,7 +591,7 @@ function drawLane() {
   octx.fillStyle = '#fff';
   octx.shadowColor = 'rgba(0,0,0,0.7)'; octx.shadowBlur = 6;
   const wy = Math.max(top + 30, Math.min(floor - 8, ballY - 22));
-  octx.fillText(word, nowX + 24, wy);
+  octx.fillText(word, nowX + 24, wy, sw - nowX - 34);
   if (seg.kind !== 'ready' && seg.t1 - seg.t0 >= 1.5 && coach.stage !== 'drop') {
     const wwidth = octx.measureText(word).width;
     octx.font = '500 26px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
@@ -605,7 +606,8 @@ function drawLane() {
   if (coachNote) note = coachNote;
   octx.font = '500 15px -apple-system, BlinkMacSystemFont, sans-serif';
   octx.fillStyle = '#fff';
-  octx.fillText(note, 16, 28);
+  const textWidth = Math.max(95, (tile?.x ?? sw) - 32);
+  octx.fillText(note, 16, 28, textWidth);
   // One quiet line of numbers: time, the pattern as it is now, and how you are doing.
   const d = coach.durations(), one = (x) => String(Math.round(x * 10) / 10);
   const shape = [d.in, d.top, d.out, d.bottom].filter((x, i) => i % 2 === 0 || x > 0.05).map(one).join(' · ');
@@ -615,7 +617,7 @@ function drawLane() {
   if (sw >= 640 && you !== null && session.phase()) bits.push(session.phase() === 'in' ? 'you: in ↑' : 'you: out ↓');
   octx.font = '500 13px -apple-system, BlinkMacSystemFont, sans-serif';
   octx.fillStyle = 'rgba(255,255,255,0.62)';
-  octx.fillText(bits.join('     '), 16, 50);
+  octx.fillText(bits.join('     '), 16, 50, textWidth);
 
   // Is the camera seeing what it needs? Boxes on the tile, and a plain answer under it.
   if (tracking) {
@@ -649,15 +651,23 @@ function drawLane() {
 
 // Start screen for Guide and Coach: the pattern, a way to change it, one line
 // about what will happen, and a faint preview of the line.
-const PATTERN_WORDS = { '5-1-5-1': 'in · hold · out · hold', '5-0-5': 'in · out', '4-7-8': 'in · hold · out' };
-const patternNumbers = (key) => PATTERNS[key].filter((x, i) => i % 2 === 0 || x > 0).join(' · ');
 function renderIntro() {
   const show = guided() && !running;
   $('guideIntro').hidden = !show;
+  $('sequenceBtn').hidden = !show || starting;
   if (!show) return;
+  const labels = ['Inhale', 'Hold', 'Exhale', 'Hold'];
+  $('patternReadout').replaceChildren();
+  PATTERNS[selectedPattern].forEach((seconds, i) => {
+    if (!seconds) return;
+    const item = document.createElement('span'), value = document.createElement('strong');
+    value.textContent = seconds;
+    item.append(value, labels[i]);
+    $('patternReadout').append(item);
+  });
   $('giLine').textContent = mode() === 'guide'
-    ? 'Follow a fixed pattern. No camera needed.'
-    : 'Gradually slow toward your target. Camera tracking is optional.';
+    ? 'Follow the rhythm at a steady pace.'
+    : 'Ease into a slower rhythm.';
   drawPreview();
 }
 function drawPreview() {
@@ -669,14 +679,25 @@ function drawPreview() {
   octx.clearRect(0, 0, sw, sh);
   const preview = new Coach(0, { pattern: PATTERNS[selectedPattern], adaptive: false });
   preview.update(preview.full * 3);
-  const {top,floor}=guidePlotBounds(sh,$('controls').offsetTop,$('quickControls').offsetTop,sh*.18),span=preview.full*2.2;
+  const upper = $('guideIntro').offsetTop + $('guideIntro').offsetHeight + 12;
+  const sideBySide = sw < $('stage').clientWidth * .6;
+  const lower = (sideBySide ? sh : $('sequenceBtn').offsetTop) - 16;
+  if (lower - upper < 34) return;
+  const height = Math.min(lower - upper, 200, sw * .33);
+  const floor = (upper + lower + height) / 2;
+  const span = preview.full * (sw > 700 ? 2.15 : 1.4);
+  const color = octx.createLinearGradient(0, 0, sw, 0);
+  for (const [x, alpha] of [[0,0],[.15,.35],[.42,1],[.8,.48],[1,0]])
+    color.addColorStop(x, 'rgba(128,225,207,' + alpha + ')');
+  const anchor = preview.segs.find(s => s.kind === 'in').t0 + preview.full + preview.pattern[0] / 2;
+  const y = x => floor - height * preview.level(anchor + (x - .42) * span);
   octx.beginPath();
-  for (let i = 0; i <= 400; i++) {
-    const x = (i / 400) * sw, v = preview.level(1.5 + (i / 400) * span, true);
-    i ? octx.lineTo(x, floor - v * (floor - top)) : octx.moveTo(x, floor - v * (floor - top));
-  }
+  for (let i = 0; i <= 560; i++) octx.lineTo(i / 560 * sw, y(i / 560));
   octx.setLineDash([]); octx.lineJoin = 'round'; octx.lineCap = 'round';
-  octx.strokeStyle = 'rgba(255,90,60,0.22)'; octx.lineWidth = 8; octx.stroke();
+  octx.strokeStyle = color; octx.lineWidth = 3;
+  octx.save(); octx.shadowBlur = 15; octx.shadowColor = '#63d8bf88'; octx.stroke(); octx.restore();
+  octx.beginPath(); octx.arc(.42 * sw, y(.42), 6, 0, Math.PI * 2);
+  octx.fillStyle = '#e1fff9'; octx.fill();
 }
 new ResizeObserver(() => drawPreview()).observe($('stage'));
 
@@ -926,6 +947,7 @@ async function start(continuation = false) {
   if (!continuation && !continuedFrom) { groupId = crypto.randomUUID(); }
   cameraFailure = ''; trackingBadSince = trackingGoodSince = null;
   $('startBtn').disabled = true;
+  $('sequenceBtn').hidden = true;
   hideToast();
   // Inside the tap, before any await: browsers only let audio start from a user gesture.
   const wantsSound = detectedToneOn || guided() || (mode() !== 'guide' && Number(selectedPace) > 0);
@@ -1114,11 +1136,11 @@ function showSummary(s) {
   lastSummary = s;
   $('sumDate').textContent = new Date(s.startedAt).toLocaleString();
   $('sumAvg').textContent = s.avgBpm ? s.avgBpm.toFixed(1) : '--';
-  $('sumDur').textContent = fmtDuration(s.durationS);
+  $('sumDur').textContent = fmtDuration(s.sequence ? Math.round(s.durationS) : s.durationS);
   $('sumBreaths').textContent = s.breaths;
   $('sumRange').textContent = s.minBpm ? `${Math.round(s.minBpm)}–${Math.round(s.maxBpm)}` : '--';
-  $('sumPace').hidden = !s.paceBpm && !s.coach;
-  $('sumPace').textContent = s.coach ? describeCoach(s.coach) : s.paceBpm ? `Breathing guide was ${s.paceBpm}/min — compare with the average above.` : '';
+  $('sumPace').hidden = !s.paceBpm && !s.coach && !s.sequence;
+  $('sumPace').textContent = s.sequence ? s.sequence + (s.complete ? ' · complete' : ' · stopped') + ' · guided cues only' : s.coach ? describeCoach(s.coach) : s.paceBpm ? `Breathing guide was ${s.paceBpm}/min — compare with the average above.` : '';
   $('coachLogBox').hidden = !s.coach;
   $('coachLog').textContent = s.coach ? coachLogText(s.coach) : '';
   $('clipBtn').hidden = !(clipBlob?.size && s === lastLive);
@@ -1180,6 +1202,7 @@ function drawTrend(canvas, trend) {
 
 function toCsv(s) {
   const rows = ['type,elapsed_s,wall_time,value'];
+  if (s.sequence) rows.push(`sequence,0,,${s.sequence}`, `guided_breaths,${s.durationS},,${s.breaths}`);
   if (s.paceBpm) rows.push(`guide_bpm,0,,${s.paceBpm}`);
   for (const p of s.trend) rows.push(`rate,${p.t.toFixed(1)},${new Date(p.wallMs).toISOString()},${p.bpm.toFixed(2)}`);
   for (const b of s.breathTimes ?? []) rows.push(`breath,${b.toFixed(2)},,`);
@@ -1216,9 +1239,9 @@ function renderHistory() {
   for (const s of all) {
     const li = document.createElement('li');
     const left = document.createElement('span');
-    left.textContent = `${new Date(s.startedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${fmtDuration(s.durationS)} · ${modeName(s.mode??s.coach?.mode??'respiration')}${s.continuedFrom?' · continued from '+modeName(s.continuedFrom):''}`;
+    left.textContent = `${new Date(s.startedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${fmtDuration(s.sequence ? Math.round(s.durationS) : s.durationS)} · ${modeName(s.mode??s.coach?.mode??'respiration')}${s.continuedFrom?' · continued from '+modeName(s.continuedFrom):''}`;
     const right = document.createElement('strong');
-    right.textContent = s.avgBpm ? `${s.avgBpm.toFixed(1)}/min` : s.coach ? `${modeName(s.coach.mode)} ${PATTERN_NAMES[s.coach.pattern]?.short??s.coach.pattern}` : '--';
+    right.textContent = s.sequence ?? (s.avgBpm ? `${s.avgBpm.toFixed(1)}/min` : s.coach ? `${modeName(s.coach.mode)} ${PATTERN_NAMES[s.coach.pattern]?.short??s.coach.pattern}` : '--');
     li.append(left, right);
     li.tabIndex = 0;
     li.onclick = () => { closeSheet($('historySheet')); showSummary(s); };
@@ -1510,6 +1533,9 @@ function syncSoundPanel(){
 }
 function syncQuickControls(){
   renderRespirationLayout();syncSoundPanel();
+  $('respIdleHint').textContent = cameraEnabled
+    ? 'Keep your face and upper chest in view, then tap Start.'
+    : 'Turn the camera on to track your breath. Start without it for fixed pacing.';
   $('quickPattern').hidden=!guided();$('quickPace').hidden=guided();
   $('quickPattern').textContent='Pattern · '+PATTERN_NAMES[selectedPattern].short+' ▾';
   $('quickPattern').setAttribute('aria-label','Breathing pattern: '+PATTERN_NAMES[selectedPattern].full+(pendingPattern?'. Pending until the next breath.':''));
@@ -1606,7 +1632,18 @@ setInterval(updateSessionLimit,200);
 
 // ?coach or ?guide opens straight into that mode and starts it: for a home-screen icon or a Shortcut.
 const autoMode = ['coach', 'guide'].find((m) => new URLSearchParams(location.search).has(m));
-if (autoMode) {
+const openSequence = mountSequence({
+  audio() { ensureAudio(); return audioCtx; },
+  audible: () => soundOn && guideToneOn,
+  chime: completionChime, save: saveSession,
+  restoreTitle() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'auto'; } catch {}
+    setTitle();
+  },
+});
+if (new URLSearchParams(location.search).get('sequence') === 'accelerating') {
+  openSequence();
+} else if (autoMode) {
   $('modeSelect').value = autoMode;
   $('modeSelect').onchange();
   // New visitors see the recording notice before a shortcut can record.
@@ -1621,8 +1658,8 @@ function renderCameraPreference() {
   document.body.classList.toggle('camera-off', !cameraEnabled);
   $('trackBtn').disabled = !cameraEnabled;
   $('cameraHelp').textContent = cameraEnabled
-    ? 'Camera features are available when you start a tracking mode.'
-    : 'Camera and image features are off. Start uses paced breathing; no image measurements.';
+    ? 'Tracking starts only in camera modes.'
+    : 'Pacing only. No camera measurements.';
 }
 $('cameraToggle').onclick = async () => {
   cameraEnabled = !cameraEnabled;
