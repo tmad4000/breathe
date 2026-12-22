@@ -6,6 +6,39 @@ A web app that works like Google Fit's camera respiratory-rate check, but
 **Use it:** https://jacobcole.ai/breathe/ — open in Safari on an iPhone
 (or any phone browser), allow the camera, then Share → Add to Home Screen.
 
+## Accelerating breath (v0.17.0)
+
+Open **Accelerating breath** from the Adaptive or Fixed breathing start screen.
+[The direct link](https://jacobcole.ai/breathe/?sequence=accelerating) opens the preview and waits for a tap.
+The camera stays off. The sequence has its own duration and leaves regular timer settings unchanged.
+
+| Block | Time per phase | Repeats | Block length |
+| --- | --- | --- | --- |
+| Ready | 2 s | 1 | 2 s |
+| Awareness | 2 s each way | 2 | 8 s |
+| Slow | 1.5 s each way | 3 | 9 s |
+| Medium | 1 s each way | 5 | 10 s |
+| Fast | 0.68 s each way | 8 | 10.88 s |
+| Nasal pulses | 0.25 s each way | 26 | 13 s |
+| Final inhale | 3 s | 1 | 3 s |
+| Optional hold | 12 s | 1 | 12 s |
+| Release | 7 s | 1 | 7 s |
+
+The [reference animation](https://www.instagram.com/reels/DhQ_TrrIE5D/) informed the timing.
+The app draws its own curves and synthesizes its own cues. One round lasts 74.88 seconds with the hold or 62.88 without it.
+The sound button or M toggles cues for this round. Skip advances to the next stage.
+Release now ends a hold early. Stop, Escape or leaving the tab ends the session.
+History counts completed guided cycles. The camera does not verify these counts.
+The app saves completed rounds and interrupted rounds that reach ten seconds of playback.
+
+[Rapid breathing can cause dizziness or fainting](https://my.clevelandclinic.org/health/symptoms/hyperventilation).
+Sit or lie down away from water and stop if uncomfortable. Never practice while driving.
+
+Run `python3 serve.py 8567` and open `http://127.0.0.1:8567/?sequence=accelerating`.
+Run `npm test` and `node test/sequence-e2e.mjs` with Chrome and the Playwright setup below.
+No sensor, login or test data is necessary. Check with Dark Reader on and off
+by switching from Fingertip to Fixed breathing, then checking the timer, preview and player.
+
 ## Current session controls (v0.14.0)
 
 The top menu stays in the same place before, during and after a pause:
