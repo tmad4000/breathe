@@ -1,7 +1,7 @@
 import { FaceDetector, FilesetResolver } from './vendor/vision_bundle.mjs';
 import { rgbaToGray, blockFlows, RespirationSession } from './signal.js';
 
-const VERSION = '0.18.0';
+const VERSION = '0.18.1';
 let cameraEnabled = localStorage.getItem('breathe.camera.v1') === 'on';
 let heartOpen = false;
 let bluetoothCoherence=false,heartController=null;
@@ -654,7 +654,6 @@ function drawLane() {
 function renderIntro() {
   const show = guided() && !running;
   $('guideIntro').hidden = !show;
-  $('sequenceBtn').hidden = running || starting || !(guided() || mode() === 'respiration');
   if (!show) return;
   const labels = ['Inhale', 'Hold', 'Exhale', 'Hold'];
   $('patternReadout').replaceChildren();
@@ -666,8 +665,8 @@ function renderIntro() {
     $('patternReadout').append(item);
   });
   $('giLine').textContent = mode() === 'guide'
-    ? 'Follow a steady rhythm without the camera.'
-    : cameraEnabled ? 'Start to track your breathing with the camera.' : 'Camera optional. Turn it on for tracking.';
+    ? 'Follow the wave at a steady pace.'
+    : cameraEnabled ? 'The guide slows with your breathing.' : 'The guide slows gradually to this rhythm.';
   drawPreview();
 }
 function drawPreview() {
@@ -681,7 +680,7 @@ function drawPreview() {
   preview.update(preview.full * 3);
   const upper = $('guideIntro').offsetTop + $('guideIntro').offsetHeight + 12;
   const sideBySide = sw < $('stage').clientWidth * .6;
-  const lower = (sideBySide ? sh : $('sequenceBtn').offsetTop) - 16;
+  const lower = (sideBySide ? sh : $('quickControls').offsetTop) - 16;
   if (lower - upper < 34) return;
   const height = Math.min(lower - upper, 200, sw * .33);
   const floor = (upper + lower + height) / 2;
@@ -947,7 +946,6 @@ async function start(continuation = false) {
   if (!continuation && !continuedFrom) { groupId = crypto.randomUUID(); }
   cameraFailure = ''; trackingBadSince = trackingGoodSince = null;
   $('startBtn').disabled = true;
-  $('sequenceBtn').hidden = true;
   hideToast();
   // Inside the tap, before any await: browsers only let audio start from a user gesture.
   const wantsSound = detectedToneOn || guided() || (mode() !== 'guide' && Number(selectedPace) > 0);
@@ -1246,7 +1244,7 @@ function renderHistory() {
     const left = document.createElement('span');
     left.textContent = `${new Date(s.startedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })} · ${fmtDuration(s.sequence ? Math.round(s.durationS) : s.durationS)} · ${modeName(s.mode??s.coach?.mode??'respiration')}${s.continuedFrom?' · continued from '+modeName(s.continuedFrom):''}`;
     const right = document.createElement('strong');
-    right.textContent = s.sequence ?? (s.avgBpm ? `${s.avgBpm.toFixed(1)}/min` : s.coach ? `${modeName(s.coach.mode)} ${PATTERN_NAMES[s.coach.pattern]?.short??s.coach.pattern}` : '--');
+    right.textContent = s.sequence ?? (s.avgBpm ? `${s.avgBpm.toFixed(1)}/min` : s.coach ? `${PATTERN_NAMES[s.coach.pattern]?.short??s.coach.pattern}` : '--');
     li.append(left, right);
     li.tabIndex = 0;
     li.onclick = () => { closeSheet($('historySheet')); showSummary(s); };
@@ -1317,7 +1315,7 @@ $('soundSettingsLink').onclick = () => { syncSoundPanel(); openSheet('soundSheet
 $('masterSoundControl').onclick = () => setSound(!soundOn);
 $('guideSoundControl').onclick = () => { guideToneOn=!guideToneOn; localStorage.setItem('breathe.guideTone',guideToneOn?'on':'off'); debugEvent('guide-tone',{on:guideToneOn}); if(guideToneOn&&soundOn)ensureAudio(); syncSoundPanel(); };
 $('detectedSoundControl').onclick = () => { detectedToneOn=!detectedToneOn; localStorage.setItem('breathe.ownSound',detectedToneOn?'on':'off'); debugEvent('detection-tone',{on:detectedToneOn}); if(detectedToneOn&&soundOn)ensureAudio(); syncSoundPanel(); };
-$('sessionControlsLink').onclick = () => { closeSheet($('historySheet')); const button=!$('sequenceIntro').hidden?$('sequencePatterns'):guided()?$('quickPattern'):$('quickPace'); button.focus(); openSessionMenu(button); };
+$('sessionControlsLink').onclick = () => { closeSheet($('historySheet')); const button=sessionPicker(); button.focus(); openSessionMenu(button); };
 $('debugSettingsLink').onclick = () => $('debugPanel').scrollIntoView({block:'start'});
 setSound(soundOn);
 // Any tap during a session can unlock sound that was blocked (iOS also suspends it in the background).
@@ -1540,14 +1538,19 @@ function syncSoundPanel(){
   $('guideSoundReason').textContent=guideReason||'Soft tones at each guided inhale and exhale.';
   $('detectedSoundReason').textContent=detectedReason;
 }
+function sessionPicker() {
+  return guided() || !$('sequenceIntro').hidden ? $('quickPattern') : $('quickPace');
+}
 function syncQuickControls(){
   renderRespirationLayout();syncSoundPanel();
   $('respIdleHint').textContent = cameraEnabled
     ? 'Keep your face and upper chest in view, then tap Start.'
     : 'Turn the camera on to track your breath. Start without it for fixed pacing.';
-  $('quickPattern').hidden=!guided();$('quickPace').hidden=guided();
-  $('quickPattern').textContent='Pattern · '+PATTERN_NAMES[selectedPattern].short+' ▾';
-  $('quickPattern').setAttribute('aria-label','Breathing pattern: '+PATTERN_NAMES[selectedPattern].full+(pendingPattern?'. Pending until the next breath.':''));
+  const preview = !$('sequenceIntro').hidden;
+  $('quickPattern').hidden = !guided() && !preview;
+  $('quickPace').hidden = guided() || preview;
+  const current = preview ? 'Accelerating breath' : PATTERN_NAMES[selectedPattern].full;
+  $('quickPattern').setAttribute('aria-label','Change pattern. Current pattern: '+current+(pendingPattern?'. Pending until the next breath.':''));
   $('quickPace').textContent='Pace · '+(Number(selectedPace)?selectedPace+'/min':'Off')+' ▾';
   $('quickPace').setAttribute('aria-label','Guide pace: '+(Number(selectedPace)?selectedPace+' breaths per minute':'Off')+(pendingPace?'. Pending until the next breath.':''));
   $('pendingControl').hidden=!(pendingPattern||pendingPace);
@@ -1568,44 +1571,56 @@ function closeSessionMenu(restore=true){
 }
 function openSessionMenu(button){
   if(!$('sessionMenu').hidden&&menuButton===button){closeSessionMenu();return;}
-  closeSessionMenu(false);menuButton=button;
-  const preview=!$('sequenceIntro').hidden;
-  const pattern=button.id!=='quickPace',value=pattern?selectedPattern:selectedPace,menu=$('sessionMenu');
-  menu.replaceChildren();menu.setAttribute('aria-label',pattern?'Breathing pattern':'Guide pace');
-  for(const key of pattern?Object.keys(PATTERN_NAMES):PACES){
-    const b=document.createElement('button');b.type='button';b.role='menuitemradio';b.tabIndex=-1;b.setAttribute('aria-checked',String(!preview && key===value));
-    b.textContent=pattern?PATTERN_NAMES[key].full:Number(key)?key+' breaths per minute':'Off';
-    b.onclick=()=>{
-      closeSessionMenu();
-      if(preview) sequence.close();
-      if(pattern && !guided()) {
-        $('modeSelect').value='guide';
-        $('modeSelect').onchange();
-      }
-      pattern?changePattern(key):changePace(key);
-      if(preview) $(pattern?'quickPattern':'quickPace').focus({preventScroll:true});
-    };
-    menu.append(b);
+  closeSessionMenu(false);
+  hideToast();
+  menuButton = button;
+  const preview = !$('sequenceIntro').hidden;
+  const pattern = button === $('quickPattern');
+  const menu = $('sessionMenu');
+  menu.replaceChildren();
+  menu.setAttribute('aria-label', pattern ? 'Breathing pattern' : 'Guide pace');
+  function addChoice(label, checked, select) {
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.role = 'menuitemradio';
+    row.tabIndex = -1;
+    row.setAttribute('aria-checked', String(checked));
+    row.textContent = label;
+    row.onclick = () => { closeSessionMenu(); select(); };
+    menu.append(row);
   }
-  if(!running&&!starting&&!heartOpen){
-    const b=document.createElement('button');
-    b.type='button';b.role='menuitemradio';b.tabIndex=-1;
-    b.setAttribute('aria-checked',String(preview));
-    b.className='sequence-option';
-    b.textContent='Accelerating breath';
-    const detail=document.createElement('small');
-    detail.textContent='Guided sequence · 1:15 · No camera';
-    b.append(detail);
-    b.onclick=()=>{closeSessionMenu();sequence.open();};
-    menu.append(b);
+  if (pattern) {
+    for (const [key, name] of Object.entries(PATTERN_NAMES)) {
+      addChoice(name.full, !preview && key === selectedPattern, () => {
+        if (preview) sequence.close();
+        if (!guided()) {
+          $('modeSelect').value = 'guide';
+          $('modeSelect').onchange();
+        }
+        changePattern(key);
+        button.focus({preventScroll:true});
+      });
+    }
+  } else {
+    for (const key of PACES) {
+      addChoice(Number(key) ? key+' breaths per minute' : 'Off', key === selectedPace, () => changePace(key));
+    }
   }
-  menu.hidden=false;button.setAttribute('aria-expanded','true');
-  const rect=button.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-menu.offsetWidth-8,rect.left))+'px';menu.style.bottom=(innerHeight-rect.top+8)+'px';
+  if (!running && !starting && !heartOpen && (pattern || mode() === 'respiration')) {
+    addChoice('Accelerating breath', preview, () => sequence.open());
+  }
+  menu.hidden = false;
+  button.setAttribute('aria-expanded','true');
+  const rect = button.getBoundingClientRect();
+  const left = rect.left + (rect.width - menu.offsetWidth) / 2;
+  menu.style.left = Math.max(8, Math.min(innerWidth - menu.offsetWidth - 8, left)) + 'px';
+  menu.style.bottom = (innerHeight - rect.top + 8) + 'px';
+  menu.style.maxHeight = Math.max(0, Math.min(440, rect.top - 16)) + 'px';
   const active=menu.querySelector('[aria-checked="true"]') || menu.firstElementChild;
   active.focus({preventScroll:true});menu.scrollTop=0;
   if(active.offsetTop+active.offsetHeight>menu.clientHeight)menu.scrollTop=active.offsetTop;
 }
-for(const id of ['quickPattern','quickPace','sequencePatterns']){
+for(const id of ['quickPattern','quickPace']){
   $(id).onclick=()=>openSessionMenu($(id));
   $(id).onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();openSessionMenu($(id));}};
 }
@@ -1616,7 +1631,7 @@ $('sessionMenu').onkeydown=e=>{
   if(e.key==='Tab'){closeSessionMenu();}
   if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const ordered=[...items.slice(i+1),...items.slice(0,i+1)],match=ordered.find(b=>b.textContent.toLowerCase().startsWith(e.key.toLowerCase()));if(match){e.preventDefault();match.focus();}}
 };
-document.addEventListener('pointerdown',e=>{if(!$('sessionMenu').hidden&&!e.target.closest('#sessionMenu,#quickPattern,#quickPace,#sequencePatterns'))closeSessionMenu();});
+document.addEventListener('pointerdown',e=>{if(!$('sessionMenu').hidden&&!e.target.closest('#sessionMenu,#quickPattern,#quickPace'))closeSessionMenu();});
 window.addEventListener('resize',()=>closeSessionMenu());
 
 // Open in the mode used last time; the coach by default.
@@ -1670,7 +1685,12 @@ sequence = mountSequence({
   refresh() {
     hideToast(); clearChangeNotice(); closeSessionMenu(false);
     $('sessionTimer').open = false;
+    // Keep the same picker, keyboard handlers and focus target in both views.
+    const preview = !$('sequenceIntro').hidden;
+    if (preview) $('sequenceChoices').prepend($('quickPattern'));
+    else $('pendingControl').before($('quickPattern'));
     setTitle(); syncQuickControls(); renderIntro();
+    if (!preview) sessionPicker().focus({preventScroll:true});
   },
   audio() { ensureAudio(); return audioCtx; },
   audible: () => soundOn && guideToneOn,

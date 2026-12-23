@@ -433,12 +433,17 @@ body.respiration.chart-focus #flipBtn { top:190px; }
 .quick-controls button { min-height:42px; font-size:13px; padding:9px 14px; background:rgba(20,23,30,.84); color:#f3f3fa; border:1px solid #888; }
 .pending-control { color:#e3e3eb; background:#161a20b8; border-radius:8px; padding:5px; font-size:11px; max-width:120px; }
 .pending-control[hidden],.quick-controls button[hidden] { display:none; }
-.session-menu { position:fixed; z-index:20; width:min(340px,calc(100vw - 16px)); max-height:min(440px,65dvh); overflow:auto; border:1px solid #626772; border-radius:14px; padding:6px; background:#20252e; color:#fff; box-shadow:0 8px 36px #0008; }
+.session-menu { position:fixed; z-index:20; width:min(320px,calc(100vw - 16px)); overflow:auto; border:1px solid #415660; border-radius:16px; padding:6px; background:var(--surface); color:var(--frost); box-shadow:0 8px 36px #0008; }
 .session-menu[hidden] { display:none; }
-.session-menu button { display:block; width:100%; min-height:44px; text-align:left; border:0; border-radius:8px; background:none; color:#eee; padding:10px 12px; font-size:14px; }
-.session-menu button[aria-checked="true"]::before { content:'✓ '; }
-.session-menu button[aria-checked="true"] { background:#304562; }
-.session-menu button:focus { outline:2px solid #9ac6ff; outline-offset:-2px; }
+.session-menu button {
+  display:grid; grid-template-columns:1fr 18px; align-items:center; gap:8px;
+  width:100%; min-height:44px; text-align:left; border:0; border-radius:10px;
+  background:none; color:inherit; padding:10px 12px; font-size:14px;
+}
+.session-menu button:hover { background:#ffffff0d; }
+.session-menu button[aria-checked="true"] { background:#204640; color:var(--mint); }
+.session-menu button[aria-checked="true"]::after { content:'✓' / ''; text-align:center; }
+.session-menu button:focus-visible { outline:2px solid var(--mint); outline-offset:-2px; }
 .sound-control { display:block; width:100%; min-height:44px; text-align:left; border:1px solid var(--border); border-radius:10px; background:#fff; color:var(--text); padding:10px 14px; margin:8px 0; }
 .sound-control[aria-checked="true"]::after { content:' ●'; color:var(--blue); }
 .sound-control[aria-checked="false"]::after { content:' ○'; }
@@ -531,7 +536,7 @@ body.heart-open .topbar .icon-btn svg { fill:#546971; }
   color:#344953;
 }
 .session-timer { margin:0; max-width:100%; padding:0; border:0; }
-body.running .session-timer:not([open]) { flex:0 1 auto; max-width:calc(100% - 120px); }
+body.running:not(:has(#modeSelect option[value="guide"]:checked)) .session-timer:not([open]) { flex:0 1 auto; max-width:calc(100% - 120px); }
 .session-timer summary { min-height:42px; padding:12px 8px; line-height:18px; font-weight:500; }
 .session-timer[open] { width:100%; padding:0 12px; border:1px solid var(--border); border-radius:16px; }
 .session-timer[open] summary {padding-inline:0}
@@ -540,6 +545,7 @@ body.running .session-timer:not([open]) { flex:0 1 auto; max-width:calc(100% - 1
 .timer-fields input,.timer-fields select { width:100%; min-height:40px; font-size:16px; min-width:90px; }
 .timer-fields [hidden] {display:none}
 .camera-preference { padding:0; gap:10px; align-items:center; }
+body:has(#modeSelect option[value="guide"]:checked) :is(.camera-preference, .seq-nav .seq-badge) { display:none; }
 .camera-preference button { font-size:13px; padding:8px 12px; border:1px solid #c9d6da; }
 .camera-preference button::before { content:''; display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:7px; background:currentColor; vertical-align:2px; }
 body:is(.coach,.respiration):not(.heart-open) :is(.preferences,.camera-preference button,.section-nav button) { color:var(--mist); }
@@ -571,26 +577,13 @@ body.coach .guide-intro {
   font-variant-numeric:lining-nums tabular-nums;
 }
 .gi-line { font-size:14px; margin:0; color:var(--mist); }
-#sequenceBtn {
-  position:absolute; bottom:calc(134px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
-  width:min(310px,94%); color:var(--mint); background:var(--surface); border:1px solid #37665f;
-  padding:10px 15px; min-height:48px; border-radius:18px; text-align:left;
-  font-size:14px; font-weight:550; white-space:nowrap;
-}
-#sequenceBtn:not([hidden]) { display:flex; gap:10px; align-items:center; }
-#sequenceBtn svg { width:27px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
-#sequenceBtn span:first-of-type {flex:1}
-#sequenceBtn small,.sequence-option small {display:block; color:var(--mist); font-size:12px; font-weight:400; margin-top:3px}
-#sequenceBtn:hover { border-color:var(--mint); }
-.session-menu .sequence-option { border-top:1px solid #42645e; color:var(--mint); font-weight:600; }
-body.coach .quick-controls button { border:1px solid #49616a; background:var(--surface); color:var(--frost); padding-inline:20px; }
+body.coach .quick-controls button, .seq-choices #quickPattern { border:1px solid #49616a; background:var(--surface); color:var(--frost); padding-inline:20px; }
 body.coach .controls .btn.primary, body.coach .controls #pauseBtn, #sequence .btn.primary {
   color:#082a25; background:var(--mint); font-weight:650; border:none;
 }
 body.coach #startBtn, #sequence .btn.primary { width:min(100%,310px); }
 body.coach .controls .btn.primary:hover,#sequence .btn.primary:hover { background:#acffeb; }
 body.coach:not(.running) .stage:has(.sum-toast:not([hidden])) .gi-line { visibility:hidden; }
-body.coach .stage .sum-toast { bottom:calc(192px + env(safe-area-inset-bottom)); }
 body.coach .controls { padding-top:10px; }
 body.heart-open .heart-panel { padding-top:8px; }
 .heart-panel h1 { margin:6px 0; }
@@ -629,7 +622,6 @@ body.heart-open .heart-panel { padding-top:8px; }
   .preferences {margin-bottom:2px}
   body.coach .stage {min-height:358px}
   body.coach .guide-intro {top:12px; gap:5px}
-  #sequenceBtn {bottom:calc(124px + env(safe-area-inset-bottom))}
   #patternReadout strong {font-size:32px}
 }
 @media(max-height:500px) and (min-width:600px) {
@@ -643,7 +635,6 @@ body.heart-open .heart-panel { padding-top:8px; }
   body.coach:not(.running) .stage #overlay {width:48%;left:1%}
   body.coach:not(.running) :is(.controls,.quick-controls) {left:50%}
   body.coach .stage .sum-toast {bottom:12px; right:52%; left:8px; transform:none; max-width:46%}
-  body.coach #sequenceBtn {left:75%; max-width:48%}
 }
 
 /* Finite, camera-free Guide. Keep the exit visible throughout the round. */
@@ -719,7 +710,7 @@ body.sequence-preview > :is(.stage,.card,.stats,#pulsePanel,.tracking-notice,.sw
 #sequenceIntro:has(#sequenceEnd:not([hidden])) .seq-description {display:none}
 #sequenceResult {color:var(--mint)}
 .seq-choices {display:grid;justify-items:center;gap:12px}
-#sequencePatterns {border:1px solid #49616a; background:var(--surface); color:var(--frost); border-radius:24px; font-size:13px; min-height:42px; padding:8px 18px;}
+.seq-choices #quickPattern {border-radius:20px; font-size:13px; min-height:42px; padding-block:9px;}
 #sequenceStart {color:#082a25;background:var(--mint);font-weight:650;width:min(100%,310px)}
 @media(max-height:740px) {
   .seq-info {padding-block:0 calc(8px + env(safe-area-inset-bottom));gap:4px}
@@ -727,7 +718,6 @@ body.sequence-preview > :is(.stage,.card,.stats,#pulsePanel,.tracking-notice,.sw
   #sequencePreview {height:56px}
   .seq-choices {gap:6px}
   #sequenceIntro label {font-size:14px; min-height:40px}
-  #sequenceBtn {padding:6px 12px}
 }
 @media(max-height:610px) and (max-width:599px) {
   #sequencePreview {height:44px}
@@ -759,7 +749,6 @@ body.respiration.chart-focus:not(.running) #respIdleStatus {top:232px}
 }
 @media(max-height:500px) and (min-width:600px) {
   body.respiration:not(.running) #respIdleStatus {top:118px; right:52%}
-  body.respiration:not(.running) #sequenceBtn {left:74%; max-width:45%}
 }
 @media(max-height:500px) and (min-width:600px) {
   body.respiration:not(.running) #quickControls {left:50%}

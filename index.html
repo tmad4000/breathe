@@ -116,14 +116,13 @@
         <h1 id="sequenceTitle" tabindex="-1">Accelerating breath</h1>
         <p id="sequenceLength"></p>
         <canvas id="sequencePreview" aria-label="The rhythm accelerates, levels off, then falls slowly."></canvas>
-        <p class="seq-description">Two easy breaths build to three faster rhythms and 13 seconds of nasal pulses. Finish with one inhale, an optional hold and a slow release.</p>
+        <p class="seq-description">Start with two easy breaths. Gradually speed up to 13 seconds of nasal pulses, then inhale and release slowly.</p>
         <p id="sequenceEnd" role="status" hidden><strong id="sequenceResult"></strong> · <span id="sequenceStats"></span><br>Return to your natural breathing rhythm.</p>
         <label><input id="sequenceHold" type="checkbox" checked> Include the 12-second hold</label>
         <p class="seq-warning">Rapid breathing can cause dizziness or fainting. Sit or lie down away from water. Never practice while driving. Stop if uncomfortable.</p>
       </div>
-      <div class="seq-choices">
-        <button type="button" id="sequencePatterns" aria-haspopup="menu" aria-expanded="false" aria-controls="sessionMenu">Pattern · Accelerating breath ▾</button>
-        <button class="btn primary" id="sequenceStart" type="button" aria-haspopup="dialog">Start sequence</button>
+      <div class="seq-choices" id="sequenceChoices">
+        <button class="btn primary" id="sequenceStart" type="button" aria-haspopup="dialog">Start</button>
       </div>
     </div>
   </main>
@@ -146,11 +145,6 @@
       <div id="patternReadout"></div>
       <p class="gi-line" id="giLine"></p>
     </div>
-    <button type="button" id="sequenceBtn" aria-controls="sequenceIntro" hidden>
-      <svg viewBox="0 0 32 20" aria-hidden="true"><path d="M1 15C5 15 5 5 9 5S13 15 16 15 18 5 20 5 22 15 24 15 25 5 27 5 28 15 31 15"/></svg>
-      <span><strong>Accelerating breath</strong><small>Guided sequence · No camera</small></span>
-      <span>1:15</span><span aria-hidden="true">→</span>
-    </button>
     <button id="trackBtn" class="track-btn" hidden aria-pressed="true">Tracking on</button>
     <div class="sum-toast" id="sumToast" role="status" hidden>
       <div class="st-text"><strong id="stTitle">Session saved</strong><span id="stLine"></span></div>
@@ -161,7 +155,7 @@
     </div>
     <div class="quick-controls" id="quickControls">
       <button id="quickPace" type="button" aria-label="Guide pace" aria-haspopup="menu" aria-expanded="false" aria-controls="sessionMenu">Pace · Off ▾</button>
-      <button id="quickPattern" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="sessionMenu">Pattern · 5–1–5–1 ▾</button>
+      <button id="quickPattern" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="sessionMenu">Change pattern ▾</button>
       <span id="pendingControl" class="pending-control" role="status" hidden></span>
     </div>
     <div class="controls" id="controls">
