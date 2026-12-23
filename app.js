@@ -1,7 +1,7 @@
 import { FaceDetector, FilesetResolver } from './vendor/vision_bundle.mjs';
 import { rgbaToGray, blockFlows, RespirationSession } from './signal.js';
 
-const VERSION = '0.18.1';
+const VERSION = '0.18.2';
 let cameraEnabled = localStorage.getItem('breathe.camera.v1') === 'on';
 let heartOpen = false;
 let bluetoothCoherence=false,heartController=null;
@@ -670,7 +670,7 @@ function renderIntro() {
   drawPreview();
 }
 function drawPreview() {
-  if (!guided() || running) return;
+  if (!guided() || running || !$('sequenceIntro').hidden) return;
   const dpr = window.devicePixelRatio || 1;
   const sw = overlay.clientWidth, sh = overlay.clientHeight;
   if (overlay.width !== Math.round(sw * dpr) || overlay.height !== Math.round(sh * dpr)) { overlay.width = Math.round(sw * dpr); overlay.height = Math.round(sh * dpr); }
@@ -680,7 +680,8 @@ function drawPreview() {
   preview.update(preview.full * 3);
   const upper = $('guideIntro').offsetTop + $('guideIntro').offsetHeight + 12;
   const sideBySide = sw < $('stage').clientWidth * .6;
-  const lower = (sideBySide ? sh : $('quickControls').offsetTop) - 16;
+  const controlsTop = sideBySide ? sh : $('quickControls').offsetTop;
+  const lower = Math.min(controlsTop, $('sumToast').hidden ? sh : $('sumToast').offsetTop) - 16;
   if (lower - upper < 34) return;
   const height = Math.min(lower - upper, 200, sw * .33);
   const floor = (upper + lower + height) / 2;
@@ -1052,10 +1053,17 @@ function showToast(s, saved) {
   $('stLine').textContent = bits.join(' · ');
   $('stDetails').hidden = false;
   $('sumToast').hidden = false;
+  // Camera teardown cleared the shared canvas. Leave room for the summary.
+  drawPreview();
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, 30000);
 }
-function hideToast() { clearTimeout(toastTimer); $('sumToast').hidden = true; }
+function hideToast() {
+  clearTimeout(toastTimer);
+  if ($('sumToast').hidden) return;
+  $('sumToast').hidden = true;
+  drawPreview();
+}
 
 // Optional short recording of the camera so a session can be replayed through
 // ?src= for tuning. Stays on the device unless the user shares it.

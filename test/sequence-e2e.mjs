@@ -157,7 +157,13 @@ try {
   await page.clock.runFor(5000);
   await page.click('#stopBtn');
   assert.ok(await page.locator('#sumToast').isVisible());
+  const hasWave = () => page.locator('#overlay').evaluate(canvas => {
+    const { data } = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    return data.some((v, i) => i % 4 === 3 && v > 0);
+  });
+  assert.ok(await hasWave(), 'the wave returns above the session summary after Stop');
   await picker.click();
+  assert.ok(await hasWave(), 'the wave remains when choosing a pattern');
   assert.ok(await page.locator('#sumToast').isHidden(), 'previous session clears when the picker opens');
   assert.equal(await page.locator('body :text-is("Accelerating breath"):visible').count(),1);
   await page.keyboard.press('End');

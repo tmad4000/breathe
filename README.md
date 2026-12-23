@@ -6,7 +6,7 @@ A web app that works like Google Fit's camera respiratory-rate check, but
 **Use it:** https://jacobcole.ai/breathe/ — open in Safari on an iPhone
 (or any phone browser), allow the camera, then Share → Add to Home Screen.
 
-## Accelerating breath (v0.18.1)
+## Accelerating breath (v0.18.2)
 
 Open **Change pattern → Accelerating breath** in Adaptive or Fixed breathing. In Respiration Tracker, use **Pace → Accelerating breath**. Choose a sequence before starting a session.
 The preview keeps the app controls visible. Tap **Start** to open the full-screen player.
