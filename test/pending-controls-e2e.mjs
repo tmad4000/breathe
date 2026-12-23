@@ -15,7 +15,11 @@ try{
  // Changing audio does not replan even a single current/future guide segment.
  const planned=await p.evaluate(()=>JSON.stringify(__breathe.coach.segs));await p.click('#soundBtn');await p.click('#guideSoundControl');await p.click('#masterSoundControl');assert.equal(await p.evaluate(()=>JSON.stringify(__breathe.coach.segs)),planned);assert.equal(await p.locator('#allMuted').isVisible(),true);await p.keyboard.press('Escape');const mutedCount=await p.evaluate(()=>__osc);await p.clock.runFor(6000);assert.equal(await p.evaluate(()=>__osc),mutedCount,'no tones under master mute');await p.click('#stopBtn');
  // A camera guide pace waits through pause, then changes at the old cycle boundary.
- await p.selectOption('#modeSelect','respiration');await chooseSession(p,'pace','6');await p.click('#startBtn');await p.waitForFunction(()=>__breathe.controls.running);await p.clock.runFor(2000);await p.click('#pauseBtn');await chooseSession(p,'pace','12');assert.equal(await p.evaluate(()=>__breathe.session.paceBpm),6);await p.clock.runFor(30000);assert.equal(await p.evaluate(()=>__breathe.session.paceBpm),6);await p.click('#pauseBtn');await p.clock.runFor(9000);assert.equal(await p.evaluate(()=>__breathe.session.paceBpm),12);await p.click('#stopBtn');
+ await p.selectOption('#modeSelect','respiration');
+ // Without the simulated camera, Start intentionally falls back to Fixed breathing.
+ await p.click('#cameraToggle');
+ await chooseSession(p,'pace','6');await p.click('#startBtn');await p.waitForFunction(()=>__breathe.controls.running);await p.clock.runFor(2000);await p.click('#pauseBtn');await chooseSession(p,'pace','12');assert.equal(await p.evaluate(()=>__breathe.session.paceBpm),6);await p.clock.runFor(30000);assert.equal(await p.evaluate(()=>__breathe.session.paceBpm),6);await p.click('#pauseBtn');await p.clock.runFor(9000);assert.equal(await p.evaluate(()=>__breathe.session.paceBpm),12);await p.click('#stopBtn');
+ await p.click('#cameraToggle');
  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('breathe.sessions.v1')));assert.ok(saved.some(s=>s.coach?.log.some(e=>e.ev==='pattern-change')));assert.deepEqual(errors,[]);
  await p.reload();assert.equal(await p.evaluate(()=>localStorage.getItem('breathe.pattern')),'5-0-5');assert.equal(await p.evaluate(()=>localStorage.getItem('breathe.sound')),'off');
  await p.goto(base+'?guide');await p.waitForFunction(()=>__breathe.controls.running);assert.equal(await p.inputValue('#modeSelect'),'guide');await p.click('#stopBtn');
