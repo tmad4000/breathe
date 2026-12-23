@@ -56,7 +56,7 @@ export function mountHeart({enter,leave,source,allowFingertip,useInCoherence,can
     finally{if(token===generation)$('heartConnect').disabled=!!device||!!camera||($('heartSource').value==='bluetooth'&&!supported);}
   };
   async function startFingertip(token){
-    if(!allowFingertip())throw new Error('Camera OFF. Return to Breathe and turn Camera ON to enable the rear camera.');
+    if(!allowFingertip())throw new Error('Camera OFF. In Breathe, select Adaptive and turn Camera ON to enable the rear camera.');
     const acquired=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{exact:'environment'},width:{ideal:640},height:{ideal:480},frameRate:{ideal:30}}});
     if(token!==generation||!active){acquired.getTracks().forEach(t=>t.stop());return;}
     camera=acquired;const track=camera.getVideoTracks()[0];

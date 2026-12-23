@@ -85,7 +85,7 @@ export function mountSequence({ audio, audible, chime, save, restoreTitle, refre
   const progress = () => Math.min(plan.duration, performance.now() - start + offset);
   function preview() {
     plan = makeSequence($('Hold').checked);
-    $('Length').textContent = clock(Math.ceil(plan.duration / 1000) * 1000) + ' · One round · Fixed duration';
+    $('Length').textContent = clock(Math.ceil(plan.duration / 1000) * 1000) + ' · One round';
     paint($('Preview'), plan, 0, true);
   }
   function open({ hold } = {}) {
@@ -93,7 +93,7 @@ export function mountSequence({ audio, audible, chime, save, restoreTitle, refre
     else if (!$('Intro').hidden) return;
     $('Intro').hidden = false;
     $('End').hidden = true;
-    $('Start').textContent = 'Start sequence';
+    $('Start').textContent = 'Start';
     document.body.classList.add('sequence-preview');
     refresh();
     preview();
@@ -109,7 +109,6 @@ export function mountSequence({ audio, audible, chime, save, restoreTitle, refre
       url.searchParams.delete('sequence');
       history.replaceState(history.state, '', url);
     }
-    if (!$('Btn').hidden) $('Btn').focus({preventScroll:true});
   }
   function finish(complete = false) {
     if (!phase) return;
@@ -208,6 +207,5 @@ export function mountSequence({ audio, audible, chime, save, restoreTitle, refre
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) finish(); });
   new ResizeObserver(() => { if (!dialog.open && !$('Intro').hidden) preview(); }).observe($('Preview'));
-  $('Btn').onclick = open;
   return { open, close };
 }

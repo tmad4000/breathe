@@ -6,10 +6,10 @@ A web app that works like Google Fit's camera respiratory-rate check, but
 **Use it:** https://jacobcole.ai/breathe/ — open in Safari on an iPhone
 (or any phone browser), allow the camera, then Share → Add to Home Screen.
 
-## Accelerating breath (v0.18.0)
+## Accelerating breath (v0.18.1)
 
-Open **Pattern → Accelerating breath** in Adaptive or Fixed breathing. The Respiration Tracker also has a shortcut.
-The preview keeps the app controls visible. Start sequence opens the full-screen player.
+Open **Change pattern → Accelerating breath** in Adaptive or Fixed breathing. In Respiration Tracker, use **Pace → Accelerating breath**. Choose a sequence before starting a session.
+The preview keeps the app controls visible. Tap **Start** to open the full-screen player.
 Stop or Escape returns to the preview. Start again repeats the round. Back restores the previous screen. In History, a saved sequence offers **Open Accelerating breath** with its original hold choice.
 [The direct link](https://jacobcole.ai/breathe/?sequence=accelerating) opens the preview and waits for a tap.
 The camera stays off. The sequence has its own duration and leaves regular timer settings unchanged.
@@ -324,7 +324,7 @@ stamp renderer comes from the app-principles kit, without a new dependency.
 
 ## Camera choice & Heart (0.15.0)
 
-Use **Camera ON / Camera OFF** above the main view. OFF is remembered in this
+Use **Camera ON / Camera OFF** in Adaptive or Respiration Tracker. Fixed breathing hides the switch and preserves the setting. OFF is remembered in this
 browser, releases tracks and image processing, and uses the existing breathing
 guide. Bluetooth remains available without camera permission. Fingertip PPG
 requires Camera ON and an actual rear camera (no front-camera fallback). Starting a camera-only mode while OFF switches to Fixed breathing; guide

@@ -44,6 +44,13 @@ try {
   await page.goto(base + '?sequence=accelerating');
   await page.clock.pauseAt(new Date(await page.evaluate(() => Date.now() + 1500)));
   const get = name => page.locator('#sequence' + name);
+  const picker = page.locator('#quickPattern');
+  const sequenceRow = page.getByRole('menuitemradio', { name: 'Accelerating breath', exact:true });
+  async function openSequence() {
+    const button = await picker.isVisible() ? picker : page.locator('#quickPace');
+    await button.click();
+    await sequenceRow.click();
+  }
   const history = () => page.evaluate(() => JSON.parse(localStorage.getItem('breathe.sessions.v1') || '[]'));
   for (const [width, height] of [[320,568],[390,844],[844,390],[1366,768]]) {
     await page.setViewportSize({width,height});
@@ -53,7 +60,7 @@ try {
   }
   assert.match(await page.title(), /Accelerating breath/);
   assert.equal(await page.locator('#sequence').isVisible(),false);
-  for (const id of ['modeSelect','timerLabel','cameraToggle','soundBtn','sequencePatterns']) {
+  for (const id of ['modeSelect','timerLabel','cameraToggle','soundBtn','quickPattern']) {
     assert.ok(await page.locator('#' + id).isVisible(), id + ' available during preview');
   }
   await page.click('#soundBtn');
@@ -94,7 +101,7 @@ try {
   assert.equal((await history())[0].complete,false);
   await get('Done').click();
   await page.clock.runFor(40);
-  await get('Btn').click();
+  await openSequence();
   await get('Hold').check();
   await get('Start').click();
   await page.clock.fastForward(56000);
@@ -110,23 +117,52 @@ try {
   await get('Done').click();
   for (const mode of ['coach','guide','respiration']) {
     await page.selectOption('#modeSelect',mode);
-    await get('Btn').click();
+    assert.equal(await page.locator('#cameraToggle').isVisible(), mode !== 'guide');
+    assert.equal(await page.locator('#cameraToggle').getAttribute('aria-checked'), 'true');
+    const button = mode === 'respiration' ? page.locator('#quickPace') : picker;
+    assert.equal(await page.locator('[aria-controls="sessionMenu"]:visible').count(), 1);
+    assert.equal(await page.locator('body :text-is("Accelerating breath"):visible').count(), 0);
+    await button.click();
+    assert.equal(await sequenceRow.count(), 1);
+    assert.equal(await page.locator('#sessionMenu [aria-checked=true]').count(), 1);
+    if (mode !== 'respiration') {
+      const rows = page.locator('#sessionMenu button');
+      assert.equal(await rows.count(), 4);
+      const formats = await rows.evaluateAll(nodes => nodes.map(el => {
+        const style = getComputedStyle(el);
+        return [style.fontSize,style.fontWeight,el.clientHeight,el.childElementCount].join('/');
+      }));
+      assert.equal(new Set(formats).size, 1, 'all four choices use the same row format');
+    }
+    await sequenceRow.click();
     assert.ok(await get('Intro').isVisible());
-    await get('Done').click();
-    assert.equal(await page.locator('#modeSelect').inputValue(),mode);
-    await page.click(mode === 'respiration' ? '#quickPace' : '#quickPattern');
-    await page.click('#sessionMenu .sequence-option');
-    assert.ok(await get('Intro').isVisible());
+    assert.equal(await picker.textContent(), 'Change pattern ▾');
+    await picker.click();
+    assert.equal(await sequenceRow.getAttribute('aria-checked'), 'true');
+    assert.equal(await page.locator('#sessionMenu [aria-checked=true]').count(), 1);
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
     assert.ok(await get('Intro').isHidden());
+    assert.equal(await page.locator('#modeSelect').inputValue(),mode);
+    assert.ok(await button.evaluate(el => el === document.activeElement));
   }
-  await get('Btn').click();
-  await get('Patterns').click();
+  await openSequence();
+  await picker.click();
   await page.locator('#sessionMenu button').first().click();
   assert.ok(await get('Intro').isHidden());
   assert.equal(await page.locator('#modeSelect').inputValue(),'guide');
   assert.equal(await page.locator('#cameraToggle').getAttribute('aria-checked'),'true');
   assert.equal(await page.evaluate(() => window.cameraCalls),0);
+  await page.click('#startBtn');
+  await page.clock.runFor(5000);
+  await page.click('#stopBtn');
+  assert.ok(await page.locator('#sumToast').isVisible());
+  await picker.click();
+  assert.ok(await page.locator('#sumToast').isHidden(), 'previous session clears when the picker opens');
+  assert.equal(await page.locator('body :text-is("Accelerating breath"):visible').count(),1);
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  assert.ok(await get('Intro').isVisible());
   assert.deepEqual(errors,[]);
   console.log('PASS: responsive preview, no camera, sound, mute, single finish, optional hold, early release and history');
 } finally { await browser.close(); }
