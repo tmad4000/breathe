@@ -37,6 +37,7 @@
 
   <nav class="section-nav" aria-label="Breathe sections"><button id="breatheSection" type="button" aria-pressed="true">Breathe</button><button id="heartSection" type="button" aria-pressed="false">Heart</button></nav>
   <div class="preferences">
+  <span class="sequence-pref-note">Saved settings for other sessions</span>
   <details id="sessionTimer" class="session-timer"><summary id="timerLabel">Session timer</summary>
     <div class="timer-fields"><label>Minutes <select id="timerMinutes"><option value="0">No time limit</option><option>3</option><option>5</option><option>10</option><option>15</option><option>20</option><option value="custom">Custom</option></select></label>
     <label id="timerCustomLabel" hidden>Custom minutes <input id="timerCustom" type="number" min="0.1" max="240" step="0.1" value="5"></label>
@@ -109,7 +110,7 @@
     <div class="seq-info">
       <div class="seq-nav">
         <button type="button" id="sequenceDone">← Back</button>
-        <span class="seq-badge">No camera · Fixed duration</span>
+        <span class="seq-badge">Camera off for this round</span>
       </div>
       <div class="seq-copy">
         <h1 id="sequenceTitle" tabindex="-1">Accelerating breath</h1>

@@ -85,7 +85,7 @@ export function mountSequence({ audio, audible, chime, save, restoreTitle, refre
   const progress = () => Math.min(plan.duration, performance.now() - start + offset);
   function preview() {
     plan = makeSequence($('Hold').checked);
-    $('Length').textContent = clock(Math.ceil(plan.duration / 1000) * 1000) + ' · One round';
+    $('Length').textContent = clock(Math.ceil(plan.duration / 1000) * 1000) + ' · One round · Fixed duration';
     paint($('Preview'), plan, 0, true);
   }
   function open({ hold } = {}) {

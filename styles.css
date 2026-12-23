@@ -764,3 +764,19 @@ body.respiration.chart-focus:not(.running) #respIdleStatus {top:232px}
 @media(max-height:500px) and (min-width:600px) {
   body.respiration:not(.running) #quickControls {left:50%}
 }
+
+.sequence-pref-note {display:none}
+body.sequence-preview .sequence-pref-note {
+  display:block; flex-basis:100%; text-align:center; color:inherit;
+  font-size:12px; font-weight:500; margin-bottom:-5px;
+}
+body.sequence-preview #cameraHelp {display:none}
+body.sequence-preview #cameraToggle[aria-checked] {
+  color:inherit; background:transparent; border-color:var(--edge);
+}
+@media(max-height:610px) {
+  body.sequence-preview .seq-info {gap:0}
+  body.sequence-preview #sequencePreview {height:36px}
+  body.sequence-preview #sequenceDone {min-height:40px}
+  body.sequence-preview .seq-nav {min-height:40px}
+}
