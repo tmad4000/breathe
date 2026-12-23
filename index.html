@@ -24,7 +24,7 @@
       <span class="app-version" id="topVersion"></span>
       <button class="update-btn" id="updateBtn" hidden>Update<span class="sep"> · </span><span class="what">tap to reload</span></button>
     </div>
-    <label class="title"><span class="mode-word">Mode</span> <span class="select-wrap"><select id="modeSelect" aria-label="Breathing mode" title="Switch breathing mode"><option value="coach">Adaptive breathing</option><option value="guide">Fixed breathing</option><option value="respiration">Respiration Tracker</option><option value="finger">Fingertip · heart rate</option><option value="remote">Coherence · hands-free</option></select><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></span></label>
+    <label class="title"><span class="mode-word">Mode</span> <span class="select-wrap"><select id="modeSelect" aria-label="Breathing mode" title="Switch breathing mode"><optgroup label="Breathing guides"><option value="coach" label="Adaptive · camera">Adaptive breathing</option><option value="guide" label="Fixed · no camera">Fixed breathing</option></optgroup><optgroup label="Measurements"><option value="respiration">Respiration Tracker</option><option value="finger">Fingertip · heart rate</option><option value="remote">Coherence · hands-free</option></optgroup></select><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5z"/></svg></span></label>
     <div class="topright">
       <button id="debugChip" class="debug-chip" type="button">Debug ON</button>
       <button class="icon-btn" id="soundBtn" data-muted="false" aria-label="Sound controls" aria-haspopup="dialog" aria-controls="soundSheet" title="Sound controls">
@@ -37,10 +37,12 @@
 
   <nav class="section-nav" aria-label="Breathe sections"><button id="breatheSection" type="button" aria-pressed="true">Breathe</button><button id="heartSection" type="button" aria-pressed="false">Heart</button></nav>
   <div class="preferences">
+  <span class="sequence-pref-note">Saved settings for other sessions</span>
   <details id="sessionTimer" class="session-timer"><summary id="timerLabel">Session timer</summary>
     <div class="timer-fields"><label>Minutes <select id="timerMinutes"><option value="0">No time limit</option><option>3</option><option>5</option><option>10</option><option>15</option><option>20</option><option value="custom">Custom</option></select></label>
     <label id="timerCustomLabel" hidden>Custom minutes <input id="timerCustom" type="number" min="0.1" max="240" step="0.1" value="5"></label>
     <label>Breath target <input id="timerBreaths" type="number" min="1" max="10000" step="1" placeholder="No limit"></label></div>
+    <p class="sequence-timer-note">This setting applies to regular sessions. Accelerating breath always runs for one round.</p>
     <p>The session ends at the first target. Pauses do not count. In Heart, start the guide to begin.</p>
     <p>Guided counts follow the cues. A gentle chime and vibration mark the end when available.</p>
   </details>
@@ -104,6 +106,27 @@
   </section>
 
   <p id="debugNotice" class="debug-notice">This device saves debug recordings. <button id="debugDetails" type="button">Details</button></p>
+  <main id="sequenceIntro" hidden aria-labelledby="sequenceTitle">
+    <div class="seq-info">
+      <div class="seq-nav">
+        <button type="button" id="sequenceDone">← Back</button>
+        <span class="seq-badge">Camera off for this round</span>
+      </div>
+      <div class="seq-copy">
+        <h1 id="sequenceTitle" tabindex="-1">Accelerating breath</h1>
+        <p id="sequenceLength"></p>
+        <canvas id="sequencePreview" aria-label="The rhythm accelerates, levels off, then falls slowly."></canvas>
+        <p class="seq-description">Two easy breaths build to three faster rhythms and 13 seconds of nasal pulses. Finish with one inhale, an optional hold and a slow release.</p>
+        <p id="sequenceEnd" role="status" hidden><strong id="sequenceResult"></strong> · <span id="sequenceStats"></span><br>Return to your natural breathing rhythm.</p>
+        <label><input id="sequenceHold" type="checkbox" checked> Include the 12-second hold</label>
+        <p class="seq-warning">Rapid breathing can cause dizziness or fainting. Sit or lie down away from water. Never practice while driving. Stop if uncomfortable.</p>
+      </div>
+      <div class="seq-choices">
+        <button type="button" id="sequencePatterns" aria-haspopup="menu" aria-expanded="false" aria-controls="sessionMenu">Pattern · Accelerating breath ▾</button>
+        <button class="btn primary" id="sequenceStart" type="button" aria-haspopup="dialog">Start sequence</button>
+      </div>
+    </div>
+  </main>
   <main class="stage" id="stage">
       <button class="icon-btn" id="flipBtn" aria-label="Switch between front and back camera" title="Switch between front and back camera">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3 7.17 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.17L15 3H9zm3 4.5a5.5 5.5 0 0 1 5.2 3.7H19l-2.5 3-2.5-3h1.6A4 4 0 0 0 8.5 10l-1.1-1A5.48 5.48 0 0 1 12 7.5zm-4.5 5 2.5 3H8.4a4 4 0 0 0 7.1 1.5l1.1 1A5.5 5.5 0 0 1 6.8 15.5H5l2.5-3z"/></svg>
@@ -123,9 +146,10 @@
       <div id="patternReadout"></div>
       <p class="gi-line" id="giLine"></p>
     </div>
-    <button type="button" id="sequenceBtn" aria-haspopup="dialog" hidden>
+    <button type="button" id="sequenceBtn" aria-controls="sequenceIntro" hidden>
       <svg viewBox="0 0 32 20" aria-hidden="true"><path d="M1 15C5 15 5 5 9 5S13 15 16 15 18 5 20 5 22 15 24 15 25 5 27 5 28 15 31 15"/></svg>
-      Accelerating breath <span>1:15</span><span aria-hidden="true">→</span>
+      <span><strong>Accelerating breath</strong><small>Guided sequence · No camera</small></span>
+      <span>1:15</span><span aria-hidden="true">→</span>
     </button>
     <button id="trackBtn" class="track-btn" hidden aria-pressed="true">Tracking on</button>
     <div class="sum-toast" id="sumToast" role="status" hidden>
@@ -158,6 +182,7 @@
         <div><span class="k">Range</span><span class="v" id="sumRange">--</span></div>
       </div>
       <p class="muted" id="sumPace" hidden></p>
+      <button type="button" id="repeatSequence" class="btn primary" hidden>Open Accelerating breath</button>
       <details id="coachLogBox" class="coach-log" hidden><summary>What the guide did</summary><pre id="coachLog"></pre></details>
       <canvas id="trendChart" class="chart" aria-label="Breathing rate over time"></canvas>
       <div class="row">
@@ -219,18 +244,9 @@
     </div>
   </div>
 
-  <dialog id="sequence" aria-labelledby="sequenceTitle">
+  <dialog id="sequence" aria-label="Accelerating breath">
     <div class="seq-shell">
-      <header><span>Guided sequence</span><button id="sequenceClose" type="button" aria-label="Close sequence">✕</button></header>
-      <section id="sequenceIntro">
-        <h1 id="sequenceTitle">Accelerating breath</h1>
-        <p id="sequenceLength"></p>
-        <canvas id="sequencePreview" aria-label="The rhythm accelerates, levels off, then falls slowly."></canvas>
-        <p class="seq-description">Two easy breaths build to three faster rhythms and 13 seconds of nasal pulses. One inhale, an optional hold and a long exhale finish the round.</p>
-        <label><input id="sequenceHold" type="checkbox" checked> Include the 12-second hold</label>
-        <p class="seq-warning">Rapid breathing can cause dizziness or fainting. Sit or lie down away from water. Never practice while driving. Stop if you feel uncomfortable.</p>
-        <button class="btn primary" id="sequenceStart" type="button">Start sequence</button>
-      </section>
+      <header><span>Accelerating breath</span><span class="seq-badge">No camera</span></header>
       <section id="sequencePlayer" hidden>
         <div class="seq-time"><span id="sequenceStep"></span><span id="sequenceTime"></span></div>
         <progress id="sequenceProgress" aria-label="Sequence progress"></progress>
@@ -245,12 +261,6 @@
           <button id="sequenceSkip" type="button">Skip step</button>
           <button id="sequenceStop" type="button">Stop</button>
         </div>
-      </section>
-      <section id="sequenceEnd" hidden>
-        <h2 id="sequenceResult" tabindex="-1"></h2>
-        <p>Return to your natural breathing rhythm.</p>
-        <p id="sequenceStats"></p>
-        <button id="sequenceDone" class="btn primary" type="button">Done</button>
       </section>
     </div>
   </dialog>

@@ -6,9 +6,11 @@ A web app that works like Google Fit's camera respiratory-rate check, but
 **Use it:** https://jacobcole.ai/breathe/ — open in Safari on an iPhone
 (or any phone browser), allow the camera, then Share → Add to Home Screen.
 
-## Accelerating breath (v0.17.0)
+## Accelerating breath (v0.18.0)
 
-Open **Accelerating breath** from the Adaptive or Fixed breathing start screen.
+Open **Pattern → Accelerating breath** in Adaptive or Fixed breathing. The Respiration Tracker also has a shortcut.
+The preview keeps the app controls visible. Start sequence opens the full-screen player.
+Stop or Escape returns to the preview. Start again repeats the round. Back restores the previous screen. In History, a saved sequence offers **Open Accelerating breath** with its original hold choice.
 [The direct link](https://jacobcole.ai/breathe/?sequence=accelerating) opens the preview and waits for a tap.
 The camera stays off. The sequence has its own duration and leaves regular timer settings unchanged.
 
@@ -26,7 +28,7 @@ The camera stays off. The sequence has its own duration and leaves regular timer
 
 The [reference animation](https://www.instagram.com/reels/DhQ_TrrIE5D/) informed the timing.
 The app draws its own curves and synthesizes its own cues. One round lasts 74.88 seconds with the hold or 62.88 without it.
-The sound button or M toggles cues for this round. Skip advances to the next stage.
+The inhale rises in pitch and the exhale falls, including all 26 pairs of nasal pulses. The seven-second release has a sustained out-breath. The sound button or M toggles cues for this round. Skip advances to the next stage.
 Release now ends a hold early. Stop, Escape or leaving the tab ends the session.
 History counts completed guided cycles. The camera does not verify these counts.
 The app saves completed rounds and interrupted rounds that reach ten seconds of playback.

@@ -1,7 +1,7 @@
 import { FaceDetector, FilesetResolver } from './vendor/vision_bundle.mjs';
 import { rgbaToGray, blockFlows, RespirationSession } from './signal.js';
 
-const VERSION = '0.17.0';
+const VERSION = '0.18.0';
 let cameraEnabled = localStorage.getItem('breathe.camera.v1') === 'on';
 let heartOpen = false;
 let bluetoothCoherence=false,heartController=null;
@@ -117,7 +117,7 @@ $('topVersion').textContent = `v${VERSION}`;
 function setTitle() {
   const sel = $('modeSelect');
   const sheet = [...document.querySelectorAll('.sheet')].find((el) => !el.hidden);
-  const what = bluetoothCoherence&&mode()==='finger'?'Coherence · Bluetooth':sel.options[sel.selectedIndex].text;
+  const what = !$('sequenceIntro').hidden ? 'Accelerating breath' : bluetoothCoherence&&mode()==='finger'?'Coherence · Bluetooth':sel.options[sel.selectedIndex].text;
   document.title = `${sheet ? `${sheet.querySelector('h2').textContent} · ` : ''}${what} — Breathe`;
 }
 if (NATIVE) { $('modeSelect').add(new Option('Coherence · two cameras', 'dual')); }
@@ -654,7 +654,7 @@ function drawLane() {
 function renderIntro() {
   const show = guided() && !running;
   $('guideIntro').hidden = !show;
-  $('sequenceBtn').hidden = !show || starting;
+  $('sequenceBtn').hidden = running || starting || !(guided() || mode() === 'respiration');
   if (!show) return;
   const labels = ['Inhale', 'Hold', 'Exhale', 'Hold'];
   $('patternReadout').replaceChildren();
@@ -666,8 +666,8 @@ function renderIntro() {
     $('patternReadout').append(item);
   });
   $('giLine').textContent = mode() === 'guide'
-    ? 'Follow the rhythm at a steady pace.'
-    : 'Ease into a slower rhythm.';
+    ? 'Follow a steady rhythm without the camera.'
+    : cameraEnabled ? 'Start to track your breathing with the camera.' : 'Camera optional. Turn it on for tracking.';
   drawPreview();
 }
 function drawPreview() {
@@ -935,7 +935,7 @@ function setControls() {
 }
 
 async function start(continuation = false) {
-  if (starting || running || heartOpen) return;
+  if (starting || running || heartOpen || !$('sequenceIntro').hidden) return;
   if(sessionTimer&&!sessionTimer.valid())return;
   if (!cameraEnabled && !guided() && !(mode()==='finger'&&bluetoothCoherence)) {
     $('modeSelect').value='guide'; $('modeSelect').onchange();
@@ -1141,6 +1141,11 @@ function showSummary(s) {
   $('sumRange').textContent = s.minBpm ? `${Math.round(s.minBpm)}–${Math.round(s.maxBpm)}` : '--';
   $('sumPace').hidden = !s.paceBpm && !s.coach && !s.sequence;
   $('sumPace').textContent = s.sequence ? s.sequence + (s.complete ? ' · complete' : ' · stopped') + ' · guided cues only' : s.coach ? describeCoach(s.coach) : s.paceBpm ? `Breathing guide was ${s.paceBpm}/min — compare with the average above.` : '';
+  $('repeatSequence').hidden = s.sequence !== 'Accelerating breath' || running || starting || heartOpen;
+  $('repeatSequence').onclick = () => {
+    closeSheet($('summarySheet'));
+    sequence.open({ hold: s.hold });
+  };
   $('coachLogBox').hidden = !s.coach;
   $('coachLog').textContent = s.coach ? coachLogText(s.coach) : '';
   $('clipBtn').hidden = !(clipBlob?.size && s === lastLive);
@@ -1312,7 +1317,7 @@ $('soundSettingsLink').onclick = () => { syncSoundPanel(); openSheet('soundSheet
 $('masterSoundControl').onclick = () => setSound(!soundOn);
 $('guideSoundControl').onclick = () => { guideToneOn=!guideToneOn; localStorage.setItem('breathe.guideTone',guideToneOn?'on':'off'); debugEvent('guide-tone',{on:guideToneOn}); if(guideToneOn&&soundOn)ensureAudio(); syncSoundPanel(); };
 $('detectedSoundControl').onclick = () => { detectedToneOn=!detectedToneOn; localStorage.setItem('breathe.ownSound',detectedToneOn?'on':'off'); debugEvent('detection-tone',{on:detectedToneOn}); if(detectedToneOn&&soundOn)ensureAudio(); syncSoundPanel(); };
-$('sessionControlsLink').onclick = () => { closeSheet($('historySheet')); const button=guided()?$('quickPattern'):$('quickPace'); button.focus(); openSessionMenu(button); };
+$('sessionControlsLink').onclick = () => { closeSheet($('historySheet')); const button=!$('sequenceIntro').hidden?$('sequencePatterns'):guided()?$('quickPattern'):$('quickPace'); button.focus(); openSessionMenu(button); };
 $('debugSettingsLink').onclick = () => $('debugPanel').scrollIntoView({block:'start'});
 setSound(soundOn);
 // Any tap during a session can unlock sound that was blocked (iOS also suspends it in the background).
@@ -1322,7 +1327,9 @@ document.addEventListener('keydown', (e) => {
   if(e.key==='Tab'&&sheetStack.length){const sheet=sheetStack.at(-1);const items=[...sheet.querySelectorAll('button,input,select,a[href],[tabindex="0"]')].filter(x=>!x.disabled&&x.getClientRects().length);const first=items[0],last=items.at(-1);if(e.shiftKey&&(document.activeElement===first||!sheet.contains(document.activeElement))){e.preventDefault();last?.focus();}else if(!e.shiftKey&&(document.activeElement===last||!sheet.contains(document.activeElement))){e.preventDefault();first?.focus();}}
   if (e.key === 'Escape') {
     const open = sheetStack.at(-1);
-    if (open) { e.preventDefault(); closeSheet(open); } else if (!$('sumToast').hidden) hideToast();
+    if (open) { e.preventDefault(); closeSheet(open); } else if ($('sequence').open) return;
+    else if (!$('sequenceIntro').hidden) { e.preventDefault(); sequence.close(); }
+    else if (!$('sumToast').hidden) hideToast();
     return;
   }
   if ((e.key === 'm' || e.key === 'M') && !e.metaKey && !e.ctrlKey && !e.altKey && !e.target.closest?.('input, select, textarea')) {
@@ -1379,11 +1386,12 @@ function drawPulseTrend(valid){drawTrend($('heartChart'),valid?(pulse.remote?pul
 new ResizeObserver(()=>{if(!$('pulsePanel').hidden)drawPulseTrend(running&&!paused&&!!pulse?.result);}).observe($('heartChart'));
 
 const modeChanged = $('modeSelect').onchange;
-let displayedMode = null;
+let displayedMode = null, sequence;
 $('modeSelect').onchange = async () => {
   closeSessionMenu(false);
   if(starting){$('modeSelect').value=displayedMode??'coach';return;}
   if(mode()===displayedMode)return;
+  sequence?.close();
   clearChangeNotice();
   const next = mode(), oldMode = sessionMode, wasRunning = running, resume = running && !paused;
   preserveCameraForMode=resume&&['respiration','coach','remote'].includes(oldMode)&&['respiration','coach','remote'].includes(next)&&(next==='respiration'||facing==='user');
@@ -1520,8 +1528,9 @@ function changePattern(value, undo = true) {
   renderIntro();syncQuickControls();
 }
 function syncSoundPanel(){
-  const guideReason=!guided()&&Number(selectedPace)===0?'Unavailable while guide pace is Off.':'';
-  const detectedReason=mode()==='guide'?'Unavailable in Fixed breathing (no tracking).':mode()==='finger'?'Unavailable with fingertip heart tracking.':(mode()==='coach'&&running&&!tracking)||cameraFailure?'Unavailable while camera tracking is off.':'A short tick for measured inhale (higher) and exhale (lower).';
+  const preview=!$('sequenceIntro').hidden;
+  const guideReason=!preview&&!guided()&&Number(selectedPace)===0?'Unavailable while guide pace is Off.':'';
+  const detectedReason=preview?'Unavailable for camera-free sequences.':mode()==='guide'?'Unavailable in Fixed breathing (no tracking).':mode()==='finger'?'Unavailable with fingertip heart tracking.':(mode()==='coach'&&running&&!tracking)||cameraFailure?'Unavailable while camera tracking is off.':'A short tick for measured inhale (higher) and exhale (lower).';
   $('allMuted').hidden=soundOn;
   for(const [id,on,label]of [['masterSoundControl',soundOn,'All sound'],['guideSoundControl',guideToneOn,'Guide tone'],['detectedSoundControl',detectedToneOn,'Detected breath tone']]){
     $(id).setAttribute('aria-checked',String(on));$(id).textContent=label+': '+(on?'On':id==='masterSoundControl'?'Muted':'Off');
@@ -1560,18 +1569,43 @@ function closeSessionMenu(restore=true){
 function openSessionMenu(button){
   if(!$('sessionMenu').hidden&&menuButton===button){closeSessionMenu();return;}
   closeSessionMenu(false);menuButton=button;
-  const pattern=button.id==='quickPattern',value=pattern?selectedPattern:selectedPace,menu=$('sessionMenu');
+  const preview=!$('sequenceIntro').hidden;
+  const pattern=button.id!=='quickPace',value=pattern?selectedPattern:selectedPace,menu=$('sessionMenu');
   menu.replaceChildren();menu.setAttribute('aria-label',pattern?'Breathing pattern':'Guide pace');
   for(const key of pattern?Object.keys(PATTERN_NAMES):PACES){
-    const b=document.createElement('button');b.type='button';b.role='menuitemradio';b.tabIndex=-1;b.setAttribute('aria-checked',String(key===value));
+    const b=document.createElement('button');b.type='button';b.role='menuitemradio';b.tabIndex=-1;b.setAttribute('aria-checked',String(!preview && key===value));
     b.textContent=pattern?PATTERN_NAMES[key].full:Number(key)?key+' breaths per minute':'Off';
-    b.onclick=()=>{pattern?changePattern(key):changePace(key);closeSessionMenu();};menu.append(b);
+    b.onclick=()=>{
+      closeSessionMenu();
+      if(preview) sequence.close();
+      if(pattern && !guided()) {
+        $('modeSelect').value='guide';
+        $('modeSelect').onchange();
+      }
+      pattern?changePattern(key):changePace(key);
+      if(preview) $(pattern?'quickPattern':'quickPace').focus({preventScroll:true});
+    };
+    menu.append(b);
+  }
+  if(!running&&!starting&&!heartOpen){
+    const b=document.createElement('button');
+    b.type='button';b.role='menuitemradio';b.tabIndex=-1;
+    b.setAttribute('aria-checked',String(preview));
+    b.className='sequence-option';
+    b.textContent='Accelerating breath';
+    const detail=document.createElement('small');
+    detail.textContent='Guided sequence · 1:15 · No camera';
+    b.append(detail);
+    b.onclick=()=>{closeSessionMenu();sequence.open();};
+    menu.append(b);
   }
   menu.hidden=false;button.setAttribute('aria-expanded','true');
   const rect=button.getBoundingClientRect();menu.style.left=Math.max(8,Math.min(innerWidth-menu.offsetWidth-8,rect.left))+'px';menu.style.bottom=(innerHeight-rect.top+8)+'px';
-  menu.querySelector('[aria-checked="true"]').focus();
+  const active=menu.querySelector('[aria-checked="true"]') || menu.firstElementChild;
+  active.focus({preventScroll:true});menu.scrollTop=0;
+  if(active.offsetTop+active.offsetHeight>menu.clientHeight)menu.scrollTop=active.offsetTop;
 }
-for(const id of ['quickPattern','quickPace']){
+for(const id of ['quickPattern','quickPace','sequencePatterns']){
   $(id).onclick=()=>openSessionMenu($(id));
   $(id).onkeydown=e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();openSessionMenu($(id));}};
 }
@@ -1582,7 +1616,7 @@ $('sessionMenu').onkeydown=e=>{
   if(e.key==='Tab'){closeSessionMenu();}
   if(e.key.length===1&&!e.ctrlKey&&!e.metaKey&&!e.altKey){const ordered=[...items.slice(i+1),...items.slice(0,i+1)],match=ordered.find(b=>b.textContent.toLowerCase().startsWith(e.key.toLowerCase()));if(match){e.preventDefault();match.focus();}}
 };
-document.addEventListener('pointerdown',e=>{if(!$('sessionMenu').hidden&&!e.target.closest('#sessionMenu,#quickPattern,#quickPace'))closeSessionMenu();});
+document.addEventListener('pointerdown',e=>{if(!$('sessionMenu').hidden&&!e.target.closest('#sessionMenu,#quickPattern,#quickPace,#sequencePatterns'))closeSessionMenu();});
 window.addEventListener('resize',()=>closeSessionMenu());
 
 // Open in the mode used last time; the coach by default.
@@ -1632,7 +1666,12 @@ setInterval(updateSessionLimit,200);
 
 // ?coach or ?guide opens straight into that mode and starts it: for a home-screen icon or a Shortcut.
 const autoMode = ['coach', 'guide'].find((m) => new URLSearchParams(location.search).has(m));
-const openSequence = mountSequence({
+sequence = mountSequence({
+  refresh() {
+    hideToast(); clearChangeNotice(); closeSessionMenu(false);
+    $('sessionTimer').open = false;
+    setTitle(); syncQuickControls(); renderIntro();
+  },
   audio() { ensureAudio(); return audioCtx; },
   audible: () => soundOn && guideToneOn,
   chime: completionChime, save: saveSession,
@@ -1642,7 +1681,7 @@ const openSequence = mountSequence({
   },
 });
 if (new URLSearchParams(location.search).get('sequence') === 'accelerating') {
-  openSequence();
+  sequence.open();
 } else if (autoMode) {
   $('modeSelect').value = autoMode;
   $('modeSelect').onchange();
@@ -1672,7 +1711,7 @@ $('cameraToggle').onclick = async () => {
     video.hidden=true; nativeView.hidden=true;
     const resume=running&&!paused;
     if(running) stop(true);
-    if(!guided()) { $('modeSelect').value='guide'; await $('modeSelect').onchange(); }
+    if(!guided() && $('sequenceIntro').hidden) { $('modeSelect').value='guide'; await $('modeSelect').onchange(); }
     if(resume) await start(true);
     coach?.setTracking(false,performance.now()/1000);
     setStatus('Camera OFF · follow the breathing guide. No image measurements.');
@@ -1682,6 +1721,7 @@ $('cameraToggle').onclick = async () => {
 renderCameraPreference();
 import { mountHeart } from './heart.js';
 heartController=mountHeart({ canSessionStart:()=>sessionTimer.valid(), onSessionStart(){sessionTimer.begin('heart','guided');},onSessionTick(breaths,metrics){sessionTimer.tick('heart',breaths,metrics);},onSessionStop(show=true){sessionTimer.finish('heart','Heart session stopped',show);}, useInCoherence(){bluetoothCoherence=true;$('modeSelect').querySelector('[value=finger]').textContent='Coherence · Bluetooth';$('modeSelect').value='finger';$('modeSelect').onchange();start();}, source:heartSource, allowFingertip:()=>cameraEnabled, enter() {
+  sequence.close();
   heartOpen=true; ++startGeneration; ++trackingRequest; starting=false;
   $('startBtn').disabled=false; $('modeSelect').disabled=false;
   stop(true); stopClip(); stopCamera(); tracking=false;

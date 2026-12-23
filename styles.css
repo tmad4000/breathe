@@ -572,14 +572,17 @@ body.coach .guide-intro {
 }
 .gi-line { font-size:14px; margin:0; color:var(--mist); }
 #sequenceBtn {
-  position:absolute; bottom:calc(142px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
-  color:var(--mint); background:transparent; border:0; padding:10px 6px; min-height:44px;
+  position:absolute; bottom:calc(134px + env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%);
+  width:min(310px,94%); color:var(--mint); background:var(--surface); border:1px solid #37665f;
+  padding:10px 15px; min-height:48px; border-radius:18px; text-align:left;
   font-size:14px; font-weight:550; white-space:nowrap;
 }
-#sequenceBtn:not([hidden]) { display:flex; gap:9px; align-items:center; }
-#sequenceBtn svg { width:29px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
-#sequenceBtn span:first-of-type { color:var(--mist); font-weight:400; font-variant-numeric:tabular-nums; }
-#sequenceBtn:hover { color:#fff; }
+#sequenceBtn:not([hidden]) { display:flex; gap:10px; align-items:center; }
+#sequenceBtn svg { width:27px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
+#sequenceBtn span:first-of-type {flex:1}
+#sequenceBtn small,.sequence-option small {display:block; color:var(--mist); font-size:12px; font-weight:400; margin-top:3px}
+#sequenceBtn:hover { border-color:var(--mint); }
+.session-menu .sequence-option { border-top:1px solid #42645e; color:var(--mint); font-weight:600; }
 body.coach .quick-controls button { border:1px solid #49616a; background:var(--surface); color:var(--frost); padding-inline:20px; }
 body.coach .controls .btn.primary, body.coach .controls #pauseBtn, #sequence .btn.primary {
   color:#082a25; background:var(--mint); font-weight:650; border:none;
@@ -640,7 +643,7 @@ body.heart-open .heart-panel { padding-top:8px; }
   body.coach:not(.running) .stage #overlay {width:48%;left:1%}
   body.coach:not(.running) :is(.controls,.quick-controls) {left:50%}
   body.coach .stage .sum-toast {bottom:12px; right:52%; left:8px; transform:none; max-width:46%}
-  #sequenceBtn {left:75%}
+  body.coach #sequenceBtn {left:75%; max-width:48%}
 }
 
 /* Finite, camera-free Guide. Keep the exit visible throughout the round. */
@@ -657,15 +660,15 @@ body:has(#sequence[open]) {overflow:hidden}
 #sequence header {font-weight:550}
 #sequence button:not(.primary) { background:var(--surface); color:var(--frost); border:1px solid var(--edge); min-height:44px; min-width:44px; padding:8px 14px; border-radius:24px; }
 #sequence button:disabled { opacity:.45; cursor:default; }
-#sequence #sequenceClose { padding:0; font-size:18px; }
-#sequenceIntro,#sequenceEnd { margin:auto; padding:16px 0; width:min(100%,490px); }
-#sequence h1,#sequence h2 {font:400 clamp(30px,5vw,48px)/1.12 Georgia,serif; margin:0; letter-spacing:-.025em}
+
+
+#sequenceIntro h1,#sequence h2 {font:400 clamp(30px,5vw,48px)/1.12 Georgia,serif; margin:0; letter-spacing:-.025em}
 #sequence p { color:var(--mist); margin:12px auto 18px; font-size:15px; line-height:1.5; text-wrap:pretty; }
-#sequence #sequenceLength { font-size:14px; color:var(--mint); }
+
 #sequencePreview { width:100%; height:clamp(78px,14vh,148px); display:block; }
 #sequenceIntro label {display:flex; align-items:center; gap:10px; justify-content:center; min-height:44px;}
 #sequenceHold {width:20px; height:20px; accent-color:var(--mint)}
-#sequence .seq-warning { color:#f1d8be; font-size:14px; margin:14px auto 24px; }
+
 #sequencePlayer:not([hidden]) {flex:1; display:flex; flex-direction:column; padding-top:clamp(16px,5vh,56px); }
 #sequenceProgress { width:100%; height:4px; border:none; margin:12px 0; accent-color:var(--mint); }
 #sequenceProgress::-webkit-progress-bar { background:var(--edge); }
@@ -691,18 +694,89 @@ body:has(#sequence[open]) {overflow:hidden}
 }
 
 
-@media(max-height:660px) {
-  #sequenceIntro { padding-block:4px; }
-  #sequenceIntro p, #sequenceIntro .seq-warning { margin:8px auto; font-size:13px; }
-  #sequenceIntro #sequenceLength { margin:6px auto; }
-  #sequencePreview { height:64px; }
+
+/* Preview replaces only the idle practice area. Navigation, session
+   preferences, settings and audio controls remain in their usual places. */
+body.sequence-preview { overflow:auto; }
+body.sequence-preview > :is(.stage,.card,.stats,#pulsePanel,.tracking-notice,.switch-notice) {display:none!important}
+#sequenceIntro:not([hidden]) {
+  flex:1 0 auto; display:flex; color-scheme:dark; color:var(--frost);
+  background:radial-gradient(ellipse at 42% 48%,#103038,transparent 70%),var(--night);
+}
+.seq-info {
+  width:min(100%,536px); margin-inline:auto; text-align:center; display:flex; flex-direction:column;
+  padding:8px 18px calc(16px + env(safe-area-inset-bottom)); gap:12px;
+}
+.seq-nav {display:flex; align-items:center; justify-content:space-between; gap:6px;}
+#sequenceDone {color:var(--mint); font-size:14px; background:none; border:0; min-height:44px; padding:0 6px}
+.seq-badge {border-radius:16px; padding:6px 11px; background:#183731; color:#acffeb; font-size:13px}
+.seq-copy {margin-block:auto}
+#sequenceIntro h1 {font-size:clamp(26px,4.5vh,40px);outline:none}
+#sequenceIntro p {color:var(--mist); margin:10px auto; font-size:15px; line-height:1.42; text-wrap:pretty}
+#sequenceIntro #sequenceLength {font-size:14px; color:var(--mint); margin:6px auto}
+#sequencePreview { height:clamp(70px,12vh,125px) }
+#sequenceIntro .seq-warning {color:#f1d8be; font-size:13px; margin-bottom:0}
+#sequenceIntro:has(#sequenceEnd:not([hidden])) .seq-description {display:none}
+#sequenceResult {color:var(--mint)}
+.seq-choices {display:grid;justify-items:center;gap:12px}
+#sequencePatterns {border:1px solid #49616a; background:var(--surface); color:var(--frost); border-radius:24px; font-size:13px; min-height:42px; padding:8px 18px;}
+#sequenceStart {color:#082a25;background:var(--mint);font-weight:650;width:min(100%,310px)}
+@media(max-height:740px) {
+  .seq-info {padding-block:0 calc(8px + env(safe-area-inset-bottom));gap:4px}
+  #sequenceIntro p {font-size:13px; margin:4px auto;line-height:1.3}
+  #sequencePreview {height:56px}
+  .seq-choices {gap:6px}
+  #sequenceIntro label {font-size:14px; min-height:40px}
+  #sequenceBtn {padding:6px 12px}
+}
+@media(max-height:610px) and (max-width:599px) {
+  #sequencePreview {height:44px}
+  .seq-description {display:none}
+  #sequenceIntro .seq-warning {font-size:12px}
+  #sequenceIntro #sequenceLength {margin:2px auto}
+  .seq-info {padding-inline:10px}
 }
 @media(max-height:500px) and (min-width:600px) {
-  #sequenceIntro { width:100%; display:grid; grid-template-columns:1fr 1fr; align-items:center; gap:4px 24px; }
-  #sequenceIntro :is(h1,#sequenceLength,canvas) {grid-column:1}
-  #sequenceIntro .seq-description {grid-area:1 / 2 / 3 / 3}
-  #sequenceIntro label {grid-area:3 / 2}
-  #sequenceIntro #sequenceStart {grid-area:4 / 1; margin:auto}
-  #sequenceIntro .seq-warning {grid-area:4 / 2}
-  #sequenceIntro[hidden] {display:none}
+  .seq-info {width:100%; display:grid; grid-template-columns:1fr 1fr; gap:4px 22px; align-content:center}
+  .seq-nav {grid-area:1/1}
+  .seq-copy {display:contents}
+  #sequenceTitle {grid-area:2/1}
+  #sequenceIntro #sequenceLength {grid-area:3/1}
+  #sequencePreview {grid-area:4/1}
+  .seq-description,#sequenceEnd {grid-area:1/2/3/3}
+  #sequenceIntro label {grid-area:3/2}
+  .seq-warning {grid-area:4/2}
+  .seq-choices {grid-column:span 2;grid-template-columns:1fr 1fr; margin-top:8px}
+}
+
+body:not(.sequence-preview) .sequence-timer-note {display:none}
+body.sequence-preview .sequence-timer-note {color:var(--mint); font-weight:600}
+body.respiration:not(.running) :is(#respTrace,#respTraceLabel) {visibility:hidden}
+body.respiration:not(.running) #respIdleStatus {max-width:620px; margin:auto}
+body.respiration.chart-focus:not(.running) #respIdleStatus {top:232px}
+@media(max-height:740px) {
+  body.respiration.chart-focus:not(.running) #respIdleStatus {top:145px}
+}
+@media(max-height:500px) and (min-width:600px) {
+  body.respiration:not(.running) #respIdleStatus {top:118px; right:52%}
+  body.respiration:not(.running) #sequenceBtn {left:74%; max-width:45%}
+}
+@media(max-height:500px) and (min-width:600px) {
+  body.respiration:not(.running) #quickControls {left:50%}
+}
+
+.sequence-pref-note {display:none}
+body.sequence-preview .sequence-pref-note {
+  display:block; flex-basis:100%; text-align:center; color:inherit;
+  font-size:12px; font-weight:500; margin-bottom:-5px;
+}
+body.sequence-preview #cameraHelp {display:none}
+body.sequence-preview #cameraToggle[aria-checked] {
+  color:inherit; background:transparent; border-color:var(--edge);
+}
+@media(max-height:610px) {
+  body.sequence-preview .seq-info {gap:0}
+  body.sequence-preview #sequencePreview {height:36px}
+  body.sequence-preview #sequenceDone {min-height:40px}
+  body.sequence-preview .seq-nav {min-height:40px}
 }
